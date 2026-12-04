@@ -1,6 +1,6 @@
 # Barbeiro Inteligente
 
-Aplicativo de gestão para barbearias do Rio de Janeiro. **Uso exclusivo do proprietário**: agenda, caixa, clientes, serviços e estoque em um só lugar, no computador ou no celular (instalável como app, sem loja).
+Aplicativo de gestão para barbearias do Rio de Janeiro. **Administrado pelo proprietário** (os barbeiros podem ter um acesso só de consulta, ver abaixo): agenda, caixa, clientes, serviços e estoque em um só lugar, no computador ou no celular (instalável como app, sem loja).
 
 ## O que já faz
 
@@ -12,11 +12,13 @@ Aplicativo de gestão para barbearias do Rio de Janeiro. **Uso exclusivo do prop
 | Despesas | Por mês de vencimento, categorias, marcar como paga, repetir no mês seguinte |
 | Clientes | Cadastro com telefone, aniversário, serviço preferido e registro de consentimento (LGPD) |
 | Serviços | Preço, duração, ativar/desativar |
-| Profissionais | Barbeiros como cadastro (sem login), com % de comissão |
+| Profissionais | Barbeiros com % de comissão (congelada em cada atendimento concluído), comissão a pagar acumulada, **registrar repasse** (gera a despesa de Comissões sozinho) e **dar acesso ao app** por convite enviado no WhatsApp |
 | Produtos | Custo, preço de venda, estoque mínimo, entrada/saída/ajuste, **venda de produto** (gera receita e baixa estoque) |
 | Relatórios | Resumo do mês, últimos 6 meses, receitas por forma de pagamento, despesas por categoria, comissões, serviços mais realizados, ticket médio, taxa de faltas, aniversariantes |
 
 **Página pública de agendamento (prévia visual):** `#/agendar`, sem login, para o cliente final escolher serviço, barbeiro e horário. Hoje usa **dados de exemplo e não grava nada** (a ligação com o Supabase é uma etapa à parte).
+
+**Área do colaborador (barbeiro):** quem recebe o convite do dono vê só os próprios atendimentos concluídos, a comissão do mês, os repasses e o saldo a receber, e anota as próprias despesas (do trabalho ou pessoais), que **só ele vê**. Não acessa caixa, clientes nem as telas do dono. Banco: `supabase/acesso_colaborador.sql`; convite: Edge Function `supabase/functions/convidar-colaborador`.
 
 Várias barbearias: um mesmo proprietário pode ter mais de uma; cada tela mostra só os dados da barbearia selecionada.
 

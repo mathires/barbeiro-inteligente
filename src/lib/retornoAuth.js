@@ -17,22 +17,28 @@ export function lerRetornoAuth(hash) {
     return { tipo: 'erro', codigo: p.get('error_code') || p.get('error') }
   }
   if (p.get('access_token') && p.get('type') === 'recovery') return { tipo: 'recuperacao' }
+  // Convite do dono para o barbeiro (Profissionais > Dar acesso): a conta nasce sem senha, entao pede uma
+  if (p.get('access_token') && p.get('type') === 'invite') return { tipo: 'convite' }
   return null
 }
 
-export function marcarRecuperacao() {
-  try { sessionStorage.setItem(CHAVE, '1') } catch { /* sem armazenamento: vale so o evento do Supabase */ }
+export function marcarRecuperacao(tipo = 'senha') {
+  try { sessionStorage.setItem(CHAVE, tipo === 'convite' ? 'convite' : '1') } catch { /* sem armazenamento: vale so o evento do Supabase */ }
 }
 export function limparRecuperacao() {
   try { sessionStorage.removeItem(CHAVE) } catch { /* nada a limpar */ }
 }
 export function emRecuperacao() {
-  try { return sessionStorage.getItem(CHAVE) === '1' } catch { return false }
+  try { return ['1', 'convite'].includes(sessionStorage.getItem(CHAVE)) } catch { return false }
+}
+// Chegou por convite (criar a primeira senha) e nao por "esqueci minha senha"
+export function emConvite() {
+  try { return sessionStorage.getItem(CHAVE) === 'convite' } catch { return false }
 }
 
 export function mensagemErroLink(codigo) {
   return codigo === 'otp_expired'
-    ? 'Este link de redefinição expirou ou já foi usado. Peça um novo abaixo.'
+    ? 'Este link expirou ou já foi usado. Se for um convite, peça um novo ao dono da barbearia; se for redefinição de senha, peça um novo abaixo.'
     : 'Não foi possível validar o link do e-mail. Peça um novo abaixo.'
 }
 
@@ -44,3 +50,4 @@ export function enderecoRetorno() {
 // Capturado no carregamento, antes de o cliente do Supabase ler e limpar o endereco
 export const retornoInicial = typeof window === 'undefined' ? null : lerRetornoAuth(window.location.hash)
 if (retornoInicial?.tipo === 'recuperacao') marcarRecuperacao()
+if (retornoInicial?.tipo === 'convite') marcarRecuperacao('convite')

@@ -11,7 +11,7 @@ import { useBadges } from './hooks/useBadges.js'
 import { limparCache } from './lib/cache.js'
 import { lerRotaPublica } from './lib/agendaPublica.js'
 import { esconderSplash } from './lib/splash.js'
-import { retornoInicial, emRecuperacao, marcarRecuperacao, limparRecuperacao, mensagemErroLink } from './lib/retornoAuth.js'
+import { retornoInicial, emRecuperacao, emConvite, marcarRecuperacao, limparRecuperacao, mensagemErroLink } from './lib/retornoAuth.js'
 
 // Cada tela vira um arquivo separado, baixado so quando e aberta (o app abre mais rapido).
 // Depois do primeiro carregamento, as demais sao baixadas em segundo plano para o menu ser instantaneo.
@@ -42,6 +42,8 @@ function Esqueleto() {
 
 // Pagina publica de agendamento (#/agendar): carrega sob demanda e nao exige login
 const AgendarPublico = lazy(() => import('./pages/AgendarPublico.jsx'))
+// Area do colaborador (barbeiro com login liberado pelo dono): arquivo separado, o dono nunca baixa
+const PainelColaborador = lazy(() => import('./pages/PainelColaborador.jsx'))
 const CancelarPublico = lazy(() => import('./pages/CancelarPublico.jsx'))
 
 // Montado dentro do Suspense: so executa quando a tela carregada sob demanda aparece
@@ -64,6 +66,7 @@ export default function App() {
   const [sessao, setSessao] = useState(undefined) // undefined = carregando
   const [perfil, setPerfil] = useState(null)
   const [barbearias, setBarbearias] = useState(null) // null = carregando
+  const [vinculos, setVinculos] = useState([]) // cadastros de profissional ligados a este login (acesso de colaborador)
   const [ativaId, setAtivaId] = useState(lerAtiva())
   const [erro, setErro] = useState('')
   // Chegou pelo link "redefinir senha" do e-mail: mostra a tela de nova senha antes de qualquer outra
@@ -88,18 +91,21 @@ export default function App() {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  // 2) Perfil + barbearias do dono (o RLS ja filtra: so vem o que e dele)
+  // 2) Perfil + barbearias do dono (o RLS ja filtra: so vem o que e dele) + vinculos de colaborador
   const carregar = useCallback(async () => {
     setErro('')
-    const [p, b] = await Promise.all([
+    const [p, b, v] = await Promise.all([
       supabase.from('perfis').select('nome').maybeSingle(),
       supabase.from('barbearias').select('id, nome, bairro').order('criado_em'),
+      // Falha aqui nao derruba o app do dono: so significa "sem acesso de colaborador"
+      Promise.resolve(supabase.rpc?.('meus_vinculos')).then((r) => (r && !r.error ? r.data ?? [] : [])).catch(() => []),
     ])
     if (p.error || b.error) {
       setErro('Não foi possível carregar seus dados. Tente novamente.')
       return
     }
     setPerfil(p.data)
+    setVinculos(v)
     setBarbearias(b.data)
     setAtivaId((atual) => (b.data.some((x) => x.id === atual) ? atual : b.data[0]?.id ?? null))
   }, [])
@@ -107,7 +113,7 @@ export default function App() {
   const precisaNovaSenha = !!sessao && recuperando
   useEffect(() => {
     if (sessao && !precisaNovaSenha) carregar()
-    else if (!sessao) { setPerfil(null); setBarbearias(null); limparCache() }
+    else if (!sessao) { setPerfil(null); setBarbearias(null); setVinculos([]); limparCache() }
   }, [sessao, precisaNovaSenha, carregar])
 
   useEffect(() => { if (ativaId) gravarAtiva(ativaId) }, [ativaId])
@@ -145,6 +151,7 @@ export default function App() {
     return (
       <NovaSenha
         email={sessao.user?.email}
+        convite={emConvite()}
         onConcluida={() => { limparRecuperacao(); setRecuperando(false); window.location.hash = '#/inicio' }}
         onSair={() => supabase.auth.signOut()}
       />
@@ -164,11 +171,22 @@ export default function App() {
 
   if (barbearias === null) return <main className="centro"><p className="mudo">Carregando...</p></main>
 
+  const nome = perfil?.nome || nomeDoEmail(sessao.user.email)
+
+  // Colaborador: nao e dono de nenhuma barbearia, mas tem cadastro de profissional ligado ao login
+  if (barbearias.length === 0 && vinculos.length > 0) {
+    return (
+      <Suspense fallback={<Esqueleto />}>
+        <SplashOff />
+        <PainelColaborador nome={nome} vinculos={vinculos} />
+      </Suspense>
+    )
+  }
+
   if (barbearias.length === 0) {
     return <NovaBarbearia onCriada={carregar} onSair={() => supabase.auth.signOut()} />
   }
 
-  const nome = perfil?.nome || nomeDoEmail(sessao.user.email)
   const ativa = barbearias.find((b) => b.id === ativaId) ?? barbearias[0]
 
   return <Aplicativo nome={nome} barbearias={barbearias} ativa={ativa} onTrocar={setAtivaId} />
@@ -181,7 +199,7 @@ function Aplicativo({ nome, barbearias, ativa, onTrocar }) {
   // key={ativa.id}: ao trocar de barbearia, as telas recomecam do zero (sem dados da outra)
   const id = ativa.id
   const Pagina = Paginas[rota]
-  const props = rota === 'inicio' ? { nome, ativa } : { barbeariaId: id }
+  const props = rota === 'inicio' ? { nome, ativa } : rota === 'profissionais' ? { barbeariaId: id, barbeariaNome: ativa.nome } : { barbeariaId: id }
 
   // Com o app aberto, aquece as outras telas durante um momento ocioso
   useEffect(() => {
