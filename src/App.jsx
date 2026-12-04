@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { supabase, configurado } from './lib/supabase.js'
 import { nomeDoEmail } from './lib/formato.js'
 import Login from './pages/Login.jsx'
+import NovaSenha from './pages/NovaSenha.jsx'
 import NovaBarbearia from './pages/NovaBarbearia.jsx'
 import EmBreve from './pages/EmBreve.jsx'
 import Layout from './components/Layout.jsx'
@@ -10,6 +11,7 @@ import { useBadges } from './hooks/useBadges.js'
 import { limparCache } from './lib/cache.js'
 import { lerRotaPublica } from './lib/agendaPublica.js'
 import { esconderSplash } from './lib/splash.js'
+import { retornoInicial, emRecuperacao, marcarRecuperacao, limparRecuperacao, mensagemErroLink } from './lib/retornoAuth.js'
 
 // Cada tela vira um arquivo separado, baixado so quando e aberta (o app abre mais rapido).
 // Depois do primeiro carregamento, as demais sao baixadas em segundo plano para o menu ser instantaneo.
@@ -64,12 +66,25 @@ export default function App() {
   const [barbearias, setBarbearias] = useState(null) // null = carregando
   const [ativaId, setAtivaId] = useState(lerAtiva())
   const [erro, setErro] = useState('')
+  // Chegou pelo link "redefinir senha" do e-mail: mostra a tela de nova senha antes de qualquer outra
+  const [recuperando, setRecuperando] = useState(() => emRecuperacao())
+  const avisoLink = retornoInicial?.tipo === 'erro' ? mensagemErroLink(retornoInicial.codigo) : ''
 
   // 1) Sessao de login
   useEffect(() => {
     if (!configurado) { setSessao(null); return }
-    supabase.auth.getSession().then(({ data }) => setSessao(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_evento, s) => setSessao(s))
+    supabase.auth.getSession().then(({ data }) => {
+      setSessao(data.session)
+      // Link invalido/expirado: o Supabase deixa o erro no "#" (que o app usa como rota). Limpa para nao virar tela vazia.
+      if (retornoInicial?.tipo === 'erro' && /error/.test(window.location.hash)) {
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#/inicio`)
+      }
+    })
+    const { data } = supabase.auth.onAuthStateChange((evento, s) => {
+      if (evento === 'PASSWORD_RECOVERY') { marcarRecuperacao(); setRecuperando(true) }
+      if (evento === 'SIGNED_OUT') { limparRecuperacao(); setRecuperando(false) }
+      setSessao(s)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 
@@ -89,15 +104,16 @@ export default function App() {
     setAtivaId((atual) => (b.data.some((x) => x.id === atual) ? atual : b.data[0]?.id ?? null))
   }, [])
 
+  const precisaNovaSenha = !!sessao && recuperando
   useEffect(() => {
-    if (sessao) carregar()
-    else { setPerfil(null); setBarbearias(null); limparCache() }
-  }, [sessao, carregar])
+    if (sessao && !precisaNovaSenha) carregar()
+    else if (!sessao) { setPerfil(null); setBarbearias(null); limparCache() }
+  }, [sessao, precisaNovaSenha, carregar])
 
   useEffect(() => { if (ativaId) gravarAtiva(ativaId) }, [ativaId])
 
   // Splash: some quando ha o que mostrar (login, erro, ou dados carregados). Pagina publica usa o SplashOff.
-  const pronto = !rotaPublica && (!configurado || sessao === null || !!erro || (!!sessao && barbearias !== null))
+  const pronto = !rotaPublica && (!configurado || sessao === null || !!erro || precisaNovaSenha || (!!sessao && barbearias !== null))
   useEffect(() => { if (pronto) esconderSplash() }, [pronto])
 
   if (rotaPublica) {
@@ -123,7 +139,17 @@ export default function App() {
   }
 
   if (sessao === undefined) return <main className="centro"><p className="mudo">Carregando...</p></main>
-  if (!sessao) return <Login />
+  if (!sessao) return <Login aviso={avisoLink} />
+
+  if (precisaNovaSenha) {
+    return (
+      <NovaSenha
+        email={sessao.user?.email}
+        onConcluida={() => { limparRecuperacao(); setRecuperando(false); window.location.hash = '#/inicio' }}
+        onSair={() => supabase.auth.signOut()}
+      />
+    )
+  }
 
   if (erro) {
     return (

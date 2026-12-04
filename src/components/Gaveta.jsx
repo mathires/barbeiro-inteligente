@@ -14,7 +14,7 @@ const FECHA_APOS_PX = 80 // arrastar a gaveta para a esquerda mais que isso fech
  * "voltar" do Android e do iPhone). Fecha pelo X, tocando fora, deslizando para a esquerda, ao escolher uma tela
  * ou com o "voltar" do aparelho.
  */
-export default function Gaveta({ rota, nome, ativa, badges = {}, onFechar }) {
+export default function Gaveta({ rota, nome, ativa, badges = {}, onFechar, onAlterarSenha }) {
   const ref = useRef(null)
   const arrasto = useRef(null)
   const [copiado, setCopiado] = useState(false)
@@ -132,6 +132,7 @@ export default function Gaveta({ rota, nome, ativa, badges = {}, onFechar }) {
             <Avatar nome={nome} grande />
             <div><b>{nome}</b><small>Proprietário · {ativa.nome}</small></div>
           </div>
+          {onAlterarSenha && <button type="button" className="gv-sair" onClick={onAlterarSenha}><Icone nome="key" /><span>Alterar senha</span></button>}
           <button type="button" className="gv-sair" onClick={() => supabase.auth.signOut()}><Icone nome="out" /><span>Sair</span></button>
         </div>
       </div>
