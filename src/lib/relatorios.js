@@ -30,14 +30,17 @@ export function despesasPorCategoria(despesas, categorias) {
     .sort((a, b) => b.valor - a.valor)
 }
 
-// Comissao = % do profissional sobre o valor dos atendimentos CONCLUIDOS do mes
+// Comissao = % sobre o valor dos atendimentos CONCLUIDOS do mes. A % e a congelada no atendimento
+// (comissao_pct, gravada pelo banco ao concluir); sem ela, vale a % atual do profissional.
 export function comissoes(atendimentos, profissionais) {
   const concl = atendimentos.filter((a) => a.status === 'concluido')
   return profissionais
     .map((p) => {
       const meus = concl.filter((a) => a.profissional_id === p.id)
       const fat = soma(meus, (a) => a.valor)
-      return { id: p.id, nome: p.nome, atendimentos: meus.length, faturamento: arred(fat), pct: Number(p.comissao_pct), comissao: arred((fat * Number(p.comissao_pct)) / 100) }
+      const com = soma(meus, (a) => (Number(a.valor) * Number(a.comissao_pct ?? p.comissao_pct)) / 100)
+      // pct = taxa efetiva do mes (igual a % do profissional, a menos que ela tenha mudado no meio do mes)
+      return { id: p.id, nome: p.nome, atendimentos: meus.length, faturamento: arred(fat), pct: fat ? Math.round((com / fat) * 10000) / 100 : Number(p.comissao_pct), comissao: arred(com) }
     })
     .filter((x) => x.atendimentos > 0)
     .sort((a, b) => b.faturamento - a.faturamento)

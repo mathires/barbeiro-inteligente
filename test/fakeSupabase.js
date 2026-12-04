@@ -69,5 +69,19 @@ export function criarBanco(inicial = {}, opcoes = {}) {
   }
   function removeChannel(c) { const i = canais.indexOf(c); if (i >= 0) canais.splice(i, 1) }
   const emitir = (tabela, payload) => canais.forEach((c) => c.ouvintes.forEach((o) => { if (o.filtro.table === tabela) o.cb(payload) }))
-  return { sb: { from, channel, removeChannel }, tabelas, log, canais, emitir }
+  // Funcoes do banco (rpc) e Edge Functions de mentira: o teste passa a implementacao em opcoes.rpc / opcoes.funcoes
+  async function rpc(nome, args) {
+    log.push({ rpc: nome, args })
+    const f = opcoes.rpc?.[nome]
+    if (!f) return { data: null, error: { code: '42883', message: `funcao ${nome} inexistente` } }
+    return f(args, tabelas)
+  }
+  const functions = {
+    async invoke(nome, { body } = {}) {
+      log.push({ funcao: nome, body })
+      const f = opcoes.funcoes?.[nome]
+      return f ? f(body, tabelas) : { data: null, error: { message: 'sem funcao' } }
+    },
+  }
+  return { sb: { from, channel, removeChannel, rpc, functions }, tabelas, log, canais, emitir }
 }

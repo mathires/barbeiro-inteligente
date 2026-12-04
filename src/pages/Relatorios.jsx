@@ -128,7 +128,7 @@ export default function Relatorios({ barbeariaId }) {
                     <small>{c.atendimentos} {c.atendimentos === 1 ? 'atendimento' : 'atendimentos'} · ticket médio {moeda(c.faturamento / c.atendimentos)} · comissão {String(c.pct).replace('.', ',')}% = {moeda(c.comissao)}</small>
                   </div>
                 ))}
-                {rel.comissoes.length > 0 && <small>Base da comissão: atendimentos concluídos. Para contabilizar, lance o total em Despesas, na categoria Comissões.</small>}
+                {rel.comissoes.length > 0 && <small>Base da comissão: atendimentos concluídos, com a % vigente na conclusão. Para pagar, use Profissionais {"›"} Registrar repasse: a despesa de Comissões é lançada sozinha (não lance de novo em Despesas).</small>}
               </div>
             </section>
           </div>
