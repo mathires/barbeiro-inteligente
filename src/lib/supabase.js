@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
+// Primeiro: guarda o retorno do link de redefinicao de senha antes de o Supabase limpar o endereco
+import './retornoAuth.js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY

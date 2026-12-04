@@ -111,6 +111,8 @@ select.inp{appearance:auto}
 .lf{width:100%;max-width:380px;display:grid;gap:16px}
 .lf h2{font:700 24px/1.2 var(--font-display);letter-spacing:0}
 .lf .sub{color:var(--ink-2)}
+.lf-link{justify-self:center;border:0;background:none;padding:6px 8px;color:var(--accent);font-weight:700;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.nova-senha{min-height:100dvh}
 .pw{position:relative}
 .pw .inp{padding-right:48px}
 .pw button{position:absolute;right:4px;top:3px;width:40px;height:40px;border:0;background:none;color:var(--ink-3);display:grid;place-items:center;border-radius:8px}

@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase.js'
 import Icone from './Icone.jsx'
 import Gaveta from './Gaveta.jsx'
 import BotaoCriar from './BotaoCriar.jsx'
+import ModalAlterarSenha from './ModalAlterarSenha.jsx'
 import { Avatar } from './ui.jsx'
 import { alternarTema } from '../hooks/useTema.js'
 import { MENU, BARRA, itemDoMenu } from '../lib/menu.js'
@@ -31,6 +32,7 @@ function AbaBarra({ id, rota, badges }) {
 
 export default function Layout({ rota, nome, barbearias, ativa, onTrocar, badges = {}, children }) {
   const [gaveta, setGaveta] = useState(false)
+  const [alterarSenha, setAlterarSenha] = useState(false)
   const naGaveta = !BARRA.includes(rota) // a tela atual so se alcanca pelo Menu
   const itemAtual = itemDoMenu(rota)
   const local = [ativa.bairro, 'Rio de Janeiro'].filter(Boolean).join(', ')
@@ -64,6 +66,7 @@ export default function Layout({ rota, nome, barbearias, ativa, onTrocar, badges
             <Avatar nome={nome} grande />
             <div><b>{nome}</b><small>Proprietário · {ativa.nome}</small></div>
           </div>
+          <button className="logout" onClick={() => setAlterarSenha(true)}><Icone nome="key" /><span>Alterar senha</span></button>
           <button className="logout" onClick={sair}><Icone nome="out" /><span>Sair</span></button>
         </div>
       </aside>
@@ -105,7 +108,13 @@ export default function Layout({ rota, nome, barbearias, ativa, onTrocar, badges
         </button>
       </nav>
 
-      {gaveta && <Gaveta rota={rota} nome={nome} ativa={ativa} badges={badges} onFechar={() => setGaveta(false)} />}
+      {gaveta && (
+        <Gaveta
+          rota={rota} nome={nome} ativa={ativa} badges={badges} onFechar={() => setGaveta(false)}
+          onAlterarSenha={() => { setGaveta(false); setAlterarSenha(true) }}
+        />
+      )}
+      {alterarSenha && <ModalAlterarSenha onFechar={() => setAlterarSenha(false)} />}
     </div>
   )
 }
